@@ -1,0 +1,1606 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Contacts</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, 'SF Pro Display', 'Segoe UI', system-ui, sans-serif;
+      background: #0f1117;
+      color: #e2e8f0;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .header {
+      padding: 1.25rem 1.25rem 0.75rem;
+      flex-shrink: 0;
+    }
+
+    .header h1 {
+      font-size: 2rem;
+      font-weight: 700;
+      color: #fff;
+      letter-spacing: -0.5px;
+    }
+
+    .header h1 span { color: #6366f1; }
+
+    .search-wrap { margin-top: 0.75rem; position: relative; }
+
+    .search-wrap svg {
+      position: absolute;
+      left: 0.75rem;
+      top: 50%;
+      transform: translateY(-50%);
+      color: #4a5068;
+      pointer-events: none;
+    }
+
+    #inp-search {
+      width: 100%;
+      padding: 0.6rem 0.9rem 0.6rem 2.4rem;
+      background: #1e2130;
+      border: 1px solid #2d3148;
+      border-radius: 10px;
+      color: #e2e8f0;
+      font-size: 0.95rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    #inp-search:focus { border-color: #6366f1; }
+    #inp-search::placeholder { color: #4a5068; }
+
+    .scroll-container { flex: 1; overflow: hidden; position: relative; display: flex; }
+
+    .contact-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 0.5rem 1.25rem 6rem;
+      scroll-behavior: smooth;
+    }
+
+    .contact-scroll::-webkit-scrollbar { width: 4px; }
+    .contact-scroll::-webkit-scrollbar-track { background: transparent; }
+    .contact-scroll::-webkit-scrollbar-thumb { background: #2d3148; border-radius: 4px; }
+
+    /* ── ALPHABET SIDEBAR ── */
+    .alpha-sidebar {
+      display: none;
+      flex-direction: column;
+      justify-content: center;
+      padding: 0.5rem 0.3rem;
+      gap: 1px;
+      flex-shrink: 0;
+    }
+
+    .alpha-sidebar.visible { display: flex; }
+
+    .alpha-btn {
+      font-size: 0.65rem;
+      font-weight: 600;
+      color: #6366f1;
+      cursor: pointer;
+      text-align: center;
+      width: 18px;
+      height: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 50%;
+      transition: background 0.1s, color 0.1s;
+      user-select: none;
+      background: none;
+      border: none;
+      padding: 0;
+    }
+
+    .alpha-btn:hover, .alpha-btn.active { background: #6366f1; color: #fff; }
+
+    .letter-group { margin-bottom: 0.25rem; }
+
+    .letter-header {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: #6366f1;
+      padding: 0.5rem 0 0.3rem;
+      border-bottom: 1px solid #2d3148;
+      margin-bottom: 0.3rem;
+      letter-spacing: 0.5px;
+    }
+
+    /* ── CONTACT ITEM ── */
+    .contact-item {
+      display: flex;
+      align-items: center;
+      padding: 0.7rem 0.5rem;
+      border-bottom: 1px solid #1e2130;
+      position: relative;
+      transition: background 0.15s;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    .contact-item:hover { background: #1a1d2e; }
+
+    .avatar {
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #6366f1, #818cf8);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 1rem;
+      color: #fff;
+      flex-shrink: 0;
+      margin-right: 0.9rem;
+      transition: transform 0.2s;
+    }
+
+    .contact-item:hover .avatar { transform: scale(1.05); }
+
+    .contact-info { flex: 1; min-width: 0; }
+
+    .contact-name {
+      font-weight: 600;
+      font-size: 0.98rem;
+      color: #fff;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .contact-sub {
+      font-size: 0.8rem;
+      color: #6b7280;
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+    }
+
+    /* ── DETAIL PANEL ── */
+    .detail-panel {
+      position: fixed;
+      inset: 0;
+      z-index: 400;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      pointer-events: none;
+    }
+
+    .detail-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(0,0,0,0);
+      transition: background 0.3s;
+    }
+
+    .detail-panel.open .detail-backdrop {
+      background: rgba(0,0,0,0.55);
+      backdrop-filter: blur(3px);
+      pointer-events: all;
+    }
+
+    .detail-card {
+      position: relative;
+      background: #1e2130;
+      border: 1px solid #2d3148;
+      border-radius: 24px 24px 0 0;
+      width: 100%;
+      max-width: 560px;
+      padding: 0 0 2rem;
+      transform: translateY(100%);
+      transition: transform 0.35s cubic-bezier(0.34, 1.4, 0.64, 1);
+      pointer-events: all;
+      max-height: 85dvh;
+      overflow-y: auto;
+    }
+
+    .detail-card::-webkit-scrollbar { display: none; }
+
+    .detail-panel.open .detail-card { transform: translateY(0); }
+
+    .detail-handle {
+      width: 40px;
+      height: 4px;
+      background: #2d3148;
+      border-radius: 2px;
+      margin: 1rem auto 0;
+    }
+
+    /* big avatar in detail */
+    .detail-avatar {
+      width: 80px;
+      height: 80px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #6366f1, #818cf8);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 2rem;
+      font-weight: 700;
+      color: #fff;
+      margin: 1.25rem auto 0.75rem;
+    }
+
+    .detail-name {
+      text-align: center;
+      font-size: 1.3rem;
+      font-weight: 700;
+      color: #fff;
+      padding: 0 1.5rem;
+    }
+
+    /* action pill buttons (call / message / mail) */
+    .detail-actions {
+      display: flex;
+      justify-content: center;
+      gap: 1rem;
+      margin: 1.25rem 1.5rem;
+    }
+
+    .action-pill {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.3rem;
+      background: #12141f;
+      border: 1px solid #2d3148;
+      border-radius: 14px;
+      padding: 0.75rem 1.2rem;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+      flex: 1;
+      max-width: 90px;
+      text-decoration: none;
+    }
+
+    .action-pill:hover { background: #1a1d2e; border-color: #6366f1; }
+
+    .action-pill .pill-icon { font-size: 1.3rem; }
+
+    .action-pill .pill-label {
+      font-size: 0.7rem;
+      color: #6366f1;
+      font-weight: 600;
+    }
+
+    /* info rows */
+    .detail-section {
+      margin: 0 1.25rem;
+      background: #12141f;
+      border: 1px solid #2d3148;
+      border-radius: 14px;
+      overflow: hidden;
+    }
+
+    .detail-section + .detail-section { margin-top: 0.75rem; }
+
+    .detail-row {
+      display: flex;
+      align-items: center;
+      padding: 0.85rem 1rem;
+      gap: 0.75rem;
+    }
+
+    .detail-row + .detail-row {
+      border-top: 1px solid #1e2130;
+    }
+
+    .detail-row-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1rem;
+      flex-shrink: 0;
+    }
+
+    .icon-phone { background: #16a34a22; }
+    .icon-email { background: #2563eb22; }
+
+    .detail-row-body { flex: 1; min-width: 0; }
+
+    .detail-row-label {
+      font-size: 0.72rem;
+      color: #4a5068;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .detail-row-value {
+      font-size: 0.95rem;
+      color: #e2e8f0;
+      font-weight: 500;
+      margin-top: 1px;
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      flex-wrap: wrap;
+    }
+
+    .detail-edit-btn, .detail-delete-btn {
+      width: 100%;
+      padding: 0.85rem;
+      border: none;
+      border-radius: 14px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.15s;
+      margin: 0.75rem 1.25rem 0;
+      width: calc(100% - 2.5rem);
+    }
+
+    .detail-edit-btn   { background: #6366f1; color: #fff; }
+    .detail-delete-btn { background: #ef444422; color: #ef4444; border: 1px solid #ef444444; margin-top: 0.5rem; }
+
+    /* ── COUNTRY BADGE (in list) ── */
+    .country-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.2rem;
+      background: #2d3148;
+      border-radius: 4px;
+      padding: 0 0.35rem;
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: #a5b4fc;
+      flex-shrink: 0;
+      line-height: 1.6;
+    }
+
+    .country-badge .flag { font-size: 0.8rem; }
+
+    /* ── INLINE EDIT ── */
+    .inline-edit {
+      background: #12141f;
+      border: 1px solid #6366f1;
+      border-radius: 10px;
+      padding: 1rem;
+      margin: 0.4rem 0;
+    }
+
+    .inline-edit .edit-title {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: #6366f1;
+      margin-bottom: 0.75rem;
+      font-weight: 700;
+    }
+
+    .inline-edit input[type="text"],
+    .inline-edit input[type="email"] {
+      width: 100%;
+      padding: 0.55rem 0.8rem;
+      background: #1e2130;
+      border: 1px solid #2d3148;
+      border-radius: 8px;
+      color: #e2e8f0;
+      font-size: 0.9rem;
+      outline: none;
+      margin-bottom: 0.5rem;
+      transition: border-color 0.2s;
+    }
+
+    .inline-edit input:focus { border-color: #6366f1; }
+    .inline-edit input::placeholder { color: #4a5068; }
+
+    .inline-edit .edit-btns { display: flex; gap: 0.5rem; margin-top: 0.25rem; }
+
+    .inline-edit .edit-btns button {
+      padding: 0.45rem 1rem;
+      border: none;
+      border-radius: 7px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.15s;
+    }
+
+    .inline-edit .edit-btns button:hover { opacity: 0.85; }
+    .btn-save   { background: #6366f1; color: #fff; }
+    .btn-cancel { background: #2d3148; color: #e2e8f0; }
+
+    /* ── PHONE INPUT WITH FLAG PICKER ── */
+    .phone-field {
+      display: flex;
+      gap: 0.5rem;
+      margin-bottom: 0.65rem;
+      position: relative;
+    }
+
+    .phone-field.inline-phone { margin-bottom: 0.5rem; }
+
+    .country-select-btn {
+      display: flex;
+      align-items: center;
+      gap: 0.3rem;
+      padding: 0 0.7rem;
+      background: #12141f;
+      border: 1px solid #2d3148;
+      border-radius: 9px;
+      color: #e2e8f0;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: border-color 0.2s;
+      min-width: 90px;
+      justify-content: center;
+    }
+
+    .inline-edit .country-select-btn {
+      background: #1e2130;
+      border-radius: 8px;
+      min-width: 82px;
+    }
+
+    .country-select-btn:hover { border-color: #6366f1; }
+    .country-select-btn .caret { font-size: 0.65rem; color: #6b7280; margin-left: 2px; }
+
+    .phone-number-input {
+      flex: 1;
+      padding: 0.65rem 0.9rem;
+      background: #12141f;
+      border: 1px solid #2d3148;
+      border-radius: 9px;
+      color: #e2e8f0;
+      font-size: 0.95rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .inline-edit .phone-number-input {
+      padding: 0.55rem 0.8rem;
+      background: #1e2130;
+      border-radius: 8px;
+      font-size: 0.9rem;
+    }
+
+    .phone-number-input:focus { border-color: #6366f1; }
+    .phone-number-input::placeholder { color: #4a5068; }
+
+    /* ── PHONE VALIDATION ERROR ── */
+    .phone-error {
+      font-size: 0.78rem;
+      color: #ef4444;
+      margin-top: -0.4rem;
+      margin-bottom: 0.5rem;
+      padding-left: 0.2rem;
+      display: none;
+    }
+
+    /* ── COUNTRY DROPDOWN POPUP ── */
+    .country-popup {
+      position: absolute;
+      top: calc(100% + 6px);
+      left: 0;
+      background: #1e2130;
+      border: 1px solid #2d3148;
+      border-radius: 12px;
+      box-shadow: 0 12px 32px rgba(0,0,0,0.5);
+      z-index: 500;
+      width: 280px;
+      overflow: hidden;
+      display: none;
+    }
+
+    .country-popup.open { display: block; }
+
+    .country-search {
+      padding: 0.6rem 0.8rem;
+      border-bottom: 1px solid #2d3148;
+    }
+
+    .country-search input {
+      width: 100%;
+      padding: 0.45rem 0.7rem;
+      background: #12141f;
+      border: 1px solid #2d3148;
+      border-radius: 7px;
+      color: #e2e8f0;
+      font-size: 0.85rem;
+      outline: none;
+    }
+
+    .country-search input:focus { border-color: #6366f1; }
+
+    .country-list {
+      max-height: 220px;
+      overflow-y: auto;
+    }
+
+    .country-list::-webkit-scrollbar { width: 4px; }
+    .country-list::-webkit-scrollbar-thumb { background: #2d3148; border-radius: 4px; }
+
+    .country-option {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      padding: 0.6rem 0.9rem;
+      cursor: pointer;
+      font-size: 0.88rem;
+      transition: background 0.1s;
+    }
+
+    .country-option:hover { background: #2d3148; }
+    .country-option.selected { background: #1a1d3a; color: #a5b4fc; }
+    .country-option .flag { font-size: 1.1rem; }
+    .country-option .code { color: #6b7280; font-size: 0.8rem; margin-left: auto; font-weight: 600; }
+
+    /* ── EMPTY ── */
+    .empty-state {
+      text-align: center;
+      color: #4a5068;
+      padding: 3rem 1rem;
+      font-size: 0.95rem;
+    }
+
+    .empty-state .icon { font-size: 2.5rem; margin-bottom: 0.5rem; }
+
+    /* ── FAB ── */
+    .fab {
+      position: fixed;
+      bottom: 2rem;
+      right: 1.5rem;
+      width: 58px;
+      height: 58px;
+      border-radius: 50%;
+      background: #6366f1;
+      color: #fff;
+      font-size: 1.8rem;
+      border: none;
+      cursor: pointer;
+      box-shadow: 0 4px 20px rgba(99,102,241,0.5);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 200;
+      transition: transform 0.2s, box-shadow 0.2s;
+      line-height: 1;
+    }
+
+    .fab:hover { transform: scale(1.08); box-shadow: 0 6px 28px rgba(99,102,241,0.6); }
+    .fab.open  { transform: rotate(45deg); }
+
+    /* ── MODAL ── */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.6);
+      backdrop-filter: blur(4px);
+      z-index: 300;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s;
+    }
+
+    .modal-overlay.open { opacity: 1; pointer-events: all; }
+
+    .modal {
+      background: #1e2130;
+      border: 1px solid #2d3148;
+      border-radius: 20px 20px 0 0;
+      padding: 1.5rem;
+      width: 100%;
+      max-width: 560px;
+      transform: translateY(100%);
+      transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .modal-overlay.open .modal { transform: translateY(0); }
+
+    .modal-handle {
+      width: 40px;
+      height: 4px;
+      background: #2d3148;
+      border-radius: 2px;
+      margin: 0 auto 1.25rem;
+    }
+
+    .modal h2 { font-size: 1.1rem; font-weight: 700; color: #fff; margin-bottom: 1rem; }
+
+    .modal input[type="text"],
+    .modal input[type="email"] {
+      width: 100%;
+      padding: 0.65rem 0.9rem;
+      background: #12141f;
+      border: 1px solid #2d3148;
+      border-radius: 9px;
+      color: #e2e8f0;
+      font-size: 0.95rem;
+      outline: none;
+      margin-bottom: 0.65rem;
+      transition: border-color 0.2s;
+    }
+
+    .modal input:focus { border-color: #6366f1; }
+    .modal input::placeholder { color: #4a5068; }
+
+    .modal .modal-btns { display: flex; gap: 0.6rem; margin-top: 0.5rem; }
+
+    .modal .modal-btns button {
+      flex: 1;
+      padding: 0.7rem;
+      border: none;
+      border-radius: 10px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.15s;
+    }
+
+    .modal .modal-btns button:hover { opacity: 0.85; }
+
+    /* ── TOAST ── */
+    .toast {
+      position: fixed;
+      bottom: 6rem;
+      left: 50%;
+      transform: translateX(-50%) translateY(10px);
+      background: #22c55e;
+      color: #fff;
+      padding: 0.65rem 1.4rem;
+      border-radius: 20px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      opacity: 0;
+      transition: opacity 0.25s, transform 0.25s;
+      pointer-events: none;
+      z-index: 999;
+      white-space: nowrap;
+    }
+
+    .toast.error { background: #ef4444; }
+    .toast.show  { opacity: 1; transform: translateX(-50%) translateY(0); }
+    /* ── CUSTOM CONFIRM DIALOG ── */
+    .confirm-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.65);
+      backdrop-filter: blur(4px);
+      z-index: 600;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s;
+    }
+
+    .confirm-overlay.open {
+      opacity: 1;
+      pointer-events: all;
+    }
+
+    .confirm-box {
+      background: #1e2130;
+      border: 1px solid #2d3148;
+      border-radius: 20px;
+      padding: 2rem 1.75rem 1.5rem;
+      width: 90%;
+      max-width: 320px;
+      text-align: center;
+      transform: scale(0.92);
+      transition: transform 0.2s cubic-bezier(0.34,1.4,0.64,1);
+    }
+
+    .confirm-overlay.open .confirm-box { transform: scale(1); }
+
+    .confirm-icon { font-size: 2.2rem; margin-bottom: 0.75rem; }
+
+    .confirm-title {
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: #fff;
+      margin-bottom: 0.5rem;
+    }
+
+    .confirm-msg {
+      font-size: 0.88rem;
+      color: #6b7280;
+      margin-bottom: 1.5rem;
+      line-height: 1.5;
+    }
+
+    .confirm-btns {
+      display: flex;
+      gap: 0.75rem;
+    }
+
+    .confirm-cancel, .confirm-ok {
+      flex: 1;
+      padding: 0.7rem;
+      border: none;
+      border-radius: 11px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.15s;
+    }
+
+    .confirm-cancel { background: #2d3148; color: #e2e8f0; }
+    .confirm-ok     { background: #ef4444; color: #fff; }
+    .confirm-cancel:hover, .confirm-ok:hover { opacity: 0.85; }
+  </style>
+</head>
+<body>
+
+  <div class="header">
+    <h1>Contacts</h1>
+    <div class="search-wrap">
+      <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
+      </svg>
+      <input id="inp-search" type="text" placeholder="Search contacts…" oninput="loadContacts()" />
+    </div>
+  </div>
+
+  <div class="scroll-container">
+    <div class="contact-scroll" id="contact-scroll">
+      <div id="contact-list"><p class="empty-state"><div class="icon">👤</div>Loading…</p></div>
+    </div>
+    <div class="alpha-sidebar" id="alpha-sidebar"></div>
+  </div>
+
+  <button class="fab" id="fab" onclick="toggleModal()" title="Add Contact">+</button>
+
+  <!-- ADD MODAL -->
+  <div class="modal-overlay" id="modal-overlay" onclick="handleOverlayClick(event)">
+    <div class="modal" id="modal">
+      <div class="modal-handle"></div>
+      <h2>New Contact</h2>
+      <input id="inp-name" type="text" placeholder="Full name *" />
+
+      <!-- Phone field with country picker -->
+      <div class="phone-field" id="modal-phone-field">
+        <button class="country-select-btn" id="modal-country-btn" onclick="toggleCountryPopup('modal', event)">
+          <span id="modal-flag">🇵🇭</span>
+          <span id="modal-dialcode">+63</span>
+          <span class="caret">▼</span>
+        </button>
+        <input class="phone-number-input" id="inp-phone" type="text" placeholder="Phone number *"
+               oninput="liveValidatePhone('modal', this)" />
+        <div class="country-popup" id="modal-country-popup">
+          <div class="country-search"><input type="text" placeholder="Search country…" oninput="filterCountries('modal', this.value)" /></div>
+          <div class="country-list" id="modal-country-list"></div>
+        </div>
+      </div>
+
+      <input id="inp-email" type="email" placeholder="Email (optional)" />
+      <div class="modal-btns">
+        <button style="background:#2d3148;color:#e2e8f0" onclick="closeModal()">Cancel</button>
+        <button style="background:#6366f1;color:#fff"    onclick="submitForm()">Save</button>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- DETAIL PANEL -->
+  <div class="detail-panel" id="detail-panel">
+    <div class="detail-backdrop" onclick="closeDetail()"></div>
+    <div class="detail-card" id="detail-card">
+      <div class="detail-handle"></div>
+
+      <!-- ── VIEW MODE ── -->
+      <div id="detail-view-mode">
+        <div class="detail-avatar" id="detail-avatar"></div>
+        <div class="detail-name"   id="detail-name"></div>
+
+        <div class="detail-actions">
+          <a class="action-pill" id="detail-call-link" href="#">
+            <span class="pill-icon">📞</span><span class="pill-label">Call</span>
+          </a>
+          <a class="action-pill" id="detail-sms-link" href="#">
+            <span class="pill-icon">💬</span><span class="pill-label">Message</span>
+          </a>
+          <a class="action-pill" id="detail-mail-link" href="#" style="display:none">
+            <span class="pill-icon">✉️</span><span class="pill-label">Mail</span>
+          </a>
+        </div>
+
+        <div class="detail-section">
+          <div class="detail-row">
+            <div class="detail-row-icon icon-phone">📱</div>
+            <div class="detail-row-body">
+              <div class="detail-row-label">Phone</div>
+              <div class="detail-row-value" id="detail-phone"></div>
+            </div>
+          </div>
+          <div class="detail-row" id="detail-email-row">
+            <div class="detail-row-icon icon-email">📧</div>
+            <div class="detail-row-body">
+              <div class="detail-row-label">Email</div>
+              <div class="detail-row-value" id="detail-email"></div>
+            </div>
+          </div>
+        </div>
+
+        <button class="detail-edit-btn"   onclick="switchToEditMode()">Edit Contact</button>
+        <button class="detail-delete-btn" onclick="detailDelete()">Delete Contact</button>
+      </div>
+
+      <!-- ── EDIT MODE ── -->
+      <div id="detail-edit-mode" style="display:none; padding: 1.25rem 1.25rem 0">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem">
+          <span style="font-size:0.75rem;text-transform:uppercase;letter-spacing:1px;color:#6366f1;font-weight:700">Edit Contact</span>
+          <button onclick="switchToViewMode()" style="background:none;border:none;color:#6b7280;cursor:pointer;font-size:0.85rem;padding:0.25rem 0.5rem;border-radius:6px" onmouseover="this.style.color='#e2e8f0'" onmouseout="this.style.color='#6b7280'">✕ Cancel</button>
+        </div>
+
+        <input id="det-inp-name" type="text" placeholder="Full name *"
+               style="width:100%;padding:0.65rem 0.9rem;background:#12141f;border:1px solid #2d3148;border-radius:9px;color:#e2e8f0;font-size:0.95rem;outline:none;margin-bottom:0.65rem;transition:border-color 0.2s;font-family:inherit"
+               onfocus="this.style.borderColor='#6366f1'" onblur="this.style.borderColor='#2d3148'" />
+
+        <!-- phone with country picker -->
+        <div class="phone-field" id="det-phone-field" style="margin-bottom:0.65rem">
+          <button class="country-select-btn" id="det-country-btn" onclick="toggleCountryPopup('det', event)">
+            <span id="det-flag">🇵🇭</span>
+            <span id="det-dialcode">+63</span>
+            <span class="caret">▼</span>
+          </button>
+          <input class="phone-number-input" id="det-inp-phone" type="text" placeholder="Phone number *"
+                 style="background:#12141f" oninput="liveValidatePhone('det', this)" />
+          <div class="country-popup" id="det-country-popup">
+            <div class="country-search"><input type="text" placeholder="Search country…" oninput="filterCountries('det', this.value)" /></div>
+            <div class="country-list" id="det-country-list"></div>
+          </div>
+        </div>
+
+        <input id="det-inp-email" type="email" placeholder="Email (optional)"
+               style="width:100%;padding:0.65rem 0.9rem;background:#12141f;border:1px solid #2d3148;border-radius:9px;color:#e2e8f0;font-size:0.95rem;outline:none;margin-bottom:0.65rem;transition:border-color 0.2s;font-family:inherit"
+               onfocus="this.style.borderColor='#6366f1'" onblur="this.style.borderColor='#2d3148'" />
+
+        <button class="detail-edit-btn" onclick="saveDetailEdit()" style="margin:0 0 0.5rem;width:100%">Save Changes</button>
+        <button class="detail-delete-btn" onclick="detailDelete()" style="margin:0 0 1.5rem;width:100%">Delete Contact</button>
+      </div>
+
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <!-- CUSTOM CONFIRM DIALOG -->
+  <div class="confirm-overlay" id="confirm-overlay">
+    <div class="confirm-box">
+      <div class="confirm-icon">🗑️</div>
+      <div class="confirm-title" id="confirm-title">Delete Contact</div>
+      <div class="confirm-msg" id="confirm-msg">This contact will be permanently removed.</div>
+      <div class="confirm-btns">
+        <button class="confirm-cancel" id="confirm-cancel-btn">Cancel</button>
+        <button class="confirm-ok"     id="confirm-ok-btn">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- DUPLICATE WARNING DIALOG -->
+  <div class="confirm-overlay" id="dupe-overlay">
+    <div class="confirm-box">
+      <div class="confirm-icon">⚠️</div>
+      <div class="confirm-title">Duplicate Phone Number</div>
+      <div class="confirm-msg" id="dupe-msg">This number already exists.</div>
+      <div class="confirm-btns">
+        <button class="confirm-cancel" onclick="closeDupeDialog()">Cancel</button>
+        <button class="confirm-ok" style="background:#f59e0b" onclick="proceedDespiteDupe()">Save Anyway</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ── COUNTRY DATA ──
+    // regex: tested against the local number AFTER stripping leading 0 and all spaces/dashes/parens
+    // hint: shown as placeholder guidance in the phone input
+    const COUNTRIES = [
+      { code: "PH", flag: "🇵🇭", name: "Philippines",   dial: "+63",  regex: /^9\d{9}$/,           hint: "9XXXXXXXXX (10 digits)" },
+      { code: "US", flag: "🇺🇸", name: "United States", dial: "+1",   regex: /^[2-9]\d{9}$/,        hint: "10 digits, no leading 0" },
+      { code: "GB", flag: "🇬🇧", name: "United Kingdom",dial: "+44",  regex: /^\d{10}$/,             hint: "10 digits" },
+      { code: "AU", flag: "🇦🇺", name: "Australia",     dial: "+61",  regex: /^[2-9]\d{8}$/,         hint: "9 digits" },
+      { code: "CA", flag: "🇨🇦", name: "Canada",        dial: "+1",   regex: /^[2-9]\d{9}$/,         hint: "10 digits, no leading 0" },
+      { code: "JP", flag: "🇯🇵", name: "Japan",         dial: "+81",  regex: /^\d{9,10}$/,           hint: "9–10 digits" },
+      { code: "KR", flag: "🇰🇷", name: "South Korea",   dial: "+82",  regex: /^\d{9,10}$/,           hint: "9–10 digits" },
+      { code: "CN", flag: "🇨🇳", name: "China",         dial: "+86",  regex: /^1[3-9]\d{9}$/,        hint: "1XXXXXXXXXX (11 digits)" },
+      { code: "IN", flag: "🇮🇳", name: "India",         dial: "+91",  regex: /^[6-9]\d{9}$/,         hint: "10 digits, starts 6–9" },
+      { code: "SG", flag: "🇸🇬", name: "Singapore",     dial: "+65",  regex: /^[689]\d{7}$/,         hint: "8 digits, starts 6/8/9" },
+      { code: "MY", flag: "🇲🇾", name: "Malaysia",      dial: "+60",  regex: /^1\d{8,9}$/,           hint: "9–10 digits, starts 1" },
+      { code: "ID", flag: "🇮🇩", name: "Indonesia",     dial: "+62",  regex: /^8\d{8,11}$/,          hint: "9–12 digits, starts 8" },
+      { code: "TH", flag: "🇹🇭", name: "Thailand",      dial: "+66",  regex: /^[689]\d{8}$/,         hint: "9 digits, starts 6/8/9" },
+      { code: "VN", flag: "🇻🇳", name: "Vietnam",       dial: "+84",  regex: /^[3-9]\d{8}$/,         hint: "9 digits" },
+      { code: "HK", flag: "🇭🇰", name: "Hong Kong",     dial: "+852", regex: /^[2-9]\d{7}$/,         hint: "8 digits" },
+      { code: "TW", flag: "🇹🇼", name: "Taiwan",        dial: "+886", regex: /^[2-9]\d{7,8}$/,       hint: "8–9 digits" },
+      { code: "DE", flag: "🇩🇪", name: "Germany",       dial: "+49",  regex: /^\d{3,12}$/,           hint: "3–12 digits" },
+      { code: "FR", flag: "🇫🇷", name: "France",        dial: "+33",  regex: /^[1-9]\d{8}$/,         hint: "9 digits" },
+      { code: "IT", flag: "🇮🇹", name: "Italy",         dial: "+39",  regex: /^\d{6,11}$/,           hint: "6–11 digits" },
+      { code: "ES", flag: "🇪🇸", name: "Spain",         dial: "+34",  regex: /^[6-9]\d{8}$/,         hint: "9 digits, starts 6–9" },
+      { code: "NL", flag: "🇳🇱", name: "Netherlands",   dial: "+31",  regex: /^[1-9]\d{8}$/,         hint: "9 digits" },
+      { code: "SA", flag: "🇸🇦", name: "Saudi Arabia",  dial: "+966", regex: /^5\d{8}$/,             hint: "9 digits, starts 5" },
+      { code: "AE", flag: "🇦🇪", name: "UAE",           dial: "+971", regex: /^5\d{8}$/,             hint: "9 digits, starts 5" },
+      { code: "BR", flag: "🇧🇷", name: "Brazil",        dial: "+55",  regex: /^\d{10,11}$/,          hint: "10–11 digits" },
+      { code: "MX", flag: "🇲🇽", name: "Mexico",        dial: "+52",  regex: /^\d{10}$/,             hint: "10 digits" },
+      { code: "NG", flag: "🇳🇬", name: "Nigeria",       dial: "+234", regex: /^[7-9]\d{9}$/,         hint: "10 digits, starts 7–9" },
+      { code: "ZA", flag: "🇿🇦", name: "South Africa",  dial: "+27",  regex: /^[6-8]\d{8}$/,         hint: "9 digits, starts 6–8" },
+      { code: "NZ", flag: "🇳🇿", name: "New Zealand",   dial: "+64",  regex: /^[2-9]\d{7,9}$/,       hint: "8–10 digits" },
+    ];
+
+    // ── PHONE VALIDATION ──
+    // Returns null if valid, or an error string if invalid.
+    function validatePhone(ctx, rawInput) {
+      const country = getCountry(ctx);
+      // Strip formatting characters, then strip leading 0 (same as fullPhone does on save)
+      const stripped = rawInput.replace(/[\s\-\.\(\)]/g, "").replace(/^0/, "");
+
+      if (stripped === "") return "Phone number is required.";
+
+      if (!/^\d+$/.test(stripped)) {
+        return `Phone must contain only numbers (spaces and dashes are OK).`;
+      }
+
+      if (!country.regex.test(stripped)) {
+        return `Invalid ${country.name} number. Expected format: ${country.hint}`;
+      }
+
+      return null; // valid
+    }
+
+    // Show/clear inline error — one per phone-field wrapper, no duplicates
+    function showPhoneError(inputEl, message) {
+      const wrapper = inputEl.closest(".phone-field");
+      if (!wrapper) return;
+
+      // Remove ALL existing error divs near this wrapper to prevent stacking
+      let next = wrapper.nextElementSibling;
+      while (next && next.classList.contains("phone-error")) {
+        const toRemove = next;
+        next = next.nextElementSibling;
+        toRemove.remove();
+      }
+
+      if (message) {
+        const err = document.createElement("div");
+        err.className = "phone-error";
+        err.textContent = message;
+        err.style.display = "block";
+        wrapper.insertAdjacentElement("afterend", err);
+        inputEl.style.borderColor = "#ef4444";
+      } else {
+        inputEl.style.borderColor = "";
+      }
+    }
+
+    // selected country per context (modal / inline-edit-{id})
+    const selectedCountry = {};
+
+    function getCountry(ctx) {
+      return selectedCountry[ctx] || COUNTRIES[0]; // default PH
+    }
+
+    // ── RENDER COUNTRY LIST ──
+    function renderCountryList(ctx, filter = "") {
+      const listEl = document.getElementById(`${ctx}-country-list`);
+      const current = getCountry(ctx);
+      const filtered = COUNTRIES.filter(c =>
+        c.name.toLowerCase().includes(filter.toLowerCase()) ||
+        c.dial.includes(filter)
+      );
+
+      listEl.innerHTML = filtered.map(c => `
+        <div class="country-option ${c.code === current.code ? 'selected' : ''}"
+             onclick="selectCountry('${ctx}', '${c.code}')">
+          <span class="flag">${c.flag}</span>
+          <span>${c.name}</span>
+          <span class="code">${c.dial}</span>
+        </div>
+      `).join("") || `<div style="padding:1rem;color:#4a5068;text-align:center;font-size:0.85rem">No results</div>`;
+    }
+
+    function filterCountries(ctx, val) {
+      renderCountryList(ctx, val);
+    }
+
+    // Live validation: clear error when input becomes valid
+    function liveValidatePhone(ctx, inputEl) {
+      const val = inputEl.value.trim();
+      if (!val) { showPhoneError(inputEl, null); return; }
+      const err = validatePhone(ctx, val);
+      // Only show error after user has typed enough to be meaningful (5+ chars)
+      if (val.replace(/[\s\-\.\(\)]/g,"").length >= 5) {
+        showPhoneError(inputEl, err);
+      } else {
+        showPhoneError(inputEl, null);
+      }
+    }
+
+    function selectCountry(ctx, code) {
+      const c = COUNTRIES.find(x => x.code === code);
+      if (!c) return;
+      selectedCountry[ctx] = c;
+
+      // Update button
+      const btn = document.getElementById(`${ctx}-country-btn`);
+      if (btn) {
+        btn.querySelector("span:nth-child(1)").textContent = c.flag;
+        btn.querySelector("span:nth-child(2)").textContent = c.dial;
+      }
+
+      // Update phone placeholder with country hint
+      // ctx can be: "modal", "det", or "edit-{id}"
+      let phoneInputId;
+      if (ctx === "modal")      phoneInputId = "inp-phone";
+      else if (ctx === "det")   phoneInputId = "det-inp-phone";
+      else                      phoneInputId = `edit-phone-${ctx.replace("edit-","")}`;
+
+      const phoneInput = document.getElementById(phoneInputId);
+      if (phoneInput) {
+        phoneInput.placeholder = c.hint;
+        // Re-validate if there's already a value
+        if (phoneInput.value.trim()) liveValidatePhone(ctx, phoneInput);
+        else showPhoneError(phoneInput, null);
+      }
+
+      closeCountryPopup(ctx);
+    }
+
+    // ── COUNTRY POPUP TOGGLE ──
+    let openCountryCtx = null;
+
+    function toggleCountryPopup(ctx, event) {
+      event.stopPropagation();
+      const popup = document.getElementById(`${ctx}-country-popup`);
+      const isOpen = popup.classList.contains("open");
+
+      closeAllCountryPopups();
+
+      if (!isOpen) {
+        renderCountryList(ctx);
+        popup.classList.add("open");
+        openCountryCtx = ctx;
+        // focus search
+        setTimeout(() => { const s = popup.querySelector("input"); if(s) s.focus(); }, 50);
+      }
+    }
+
+    function closeCountryPopup(ctx) {
+      const popup = document.getElementById(`${ctx}-country-popup`);
+      if (popup) popup.classList.remove("open");
+      if (openCountryCtx === ctx) openCountryCtx = null;
+    }
+
+    function closeAllCountryPopups() {
+      document.querySelectorAll(".country-popup.open").forEach(p => p.classList.remove("open"));
+      openCountryCtx = null;
+    }
+
+    document.addEventListener("click", (e) => {
+      closeAllCountryPopups();
+      closeAllDropdowns();
+    });
+
+    // ── HELPERS ──
+    function esc(s) {
+      return String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+    }
+
+    function toast(msg, isError = false) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.className = "toast show" + (isError ? " error" : "");
+      setTimeout(() => el.className = "toast", 2500);
+    }
+
+    // Combine dial code + number for storage
+    function fullPhone(ctx, localNumber) {
+      const country = getCountry(ctx);
+      const num = localNumber.trim().replace(/^0/, ""); // strip leading 0
+      return `${country.dial} ${num}`;
+    }
+
+    // Parse stored phone back to {dial, local, country}
+    function parsePhone(stored) {
+      if (!stored) return { country: COUNTRIES[0], local: "" };
+      const match = stored.match(/^(\+\d+)\s(.*)$/);
+      if (!match) return { country: COUNTRIES[0], local: stored };
+      const dial = match[1];
+      const local = match[2];
+      const country = COUNTRIES.find(c => c.dial === dial) || COUNTRIES[0];
+      return { country, local };
+    }
+
+    // ── MODAL ──
+    function toggleModal() {
+      const overlay = document.getElementById("modal-overlay");
+      const isOpen  = overlay.classList.contains("open");
+      if (isOpen) closeModal();
+      else {
+        overlay.classList.add("open");
+        document.getElementById("fab").classList.add("open");
+        document.getElementById("inp-name").focus();
+      }
+    }
+
+    function closeModal() {
+      document.getElementById("modal-overlay").classList.remove("open");
+      document.getElementById("fab").classList.remove("open");
+      clearModalForm();
+    }
+
+    function handleOverlayClick(e) {
+      if (e.target === document.getElementById("modal-overlay")) closeModal();
+    }
+
+    function clearModalForm() {
+      document.getElementById("inp-name").value  = "";
+      document.getElementById("inp-phone").value = "";
+      document.getElementById("inp-email").value = "";
+      // reset to PH
+      selectedCountry["modal"] = COUNTRIES[0];
+      const btn = document.getElementById("modal-country-btn");
+      btn.querySelector("span:nth-child(1)").textContent = COUNTRIES[0].flag;
+      btn.querySelector("span:nth-child(2)").textContent = COUNTRIES[0].dial;
+      const phoneInput = document.getElementById("inp-phone");
+      phoneInput.placeholder = COUNTRIES[0].hint;
+      showPhoneError(phoneInput, null);
+    }
+
+    // ── CREATE ──
+    async function submitForm() {
+      const name  = document.getElementById("inp-name").value.trim();
+      const local = document.getElementById("inp-phone").value.trim();
+      const email = document.getElementById("inp-email").value.trim();
+
+      if (!name || !local) { toast("Name and phone are required.", true); return; }
+
+      const phoneErr = validatePhone("modal", local);
+      const phoneInput = document.getElementById("inp-phone");
+      showPhoneError(phoneInput, phoneErr);
+      if (phoneErr) { toast(phoneErr, true); return; }
+
+      const phone = fullPhone("modal", local);
+
+      saveWithDupeCheck(phone, null, async () => {
+        const res = await fetch("/contacts", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name, phone, email })
+        });
+
+        if (res.ok) {
+          toast("Contact added!");
+          closeModal();
+          loadContacts();
+        } else {
+          const err = await res.json();
+          toast(err.error || "Something went wrong.", true);
+        }
+      });
+    }
+
+    // ── UPDATE (inline) ──
+    async function saveInlineEdit(id) {
+      const ctx   = `edit-${id}`;
+      const name  = document.getElementById(`edit-name-${id}`).value.trim();
+      const local = document.getElementById(`edit-phone-${id}`).value.trim();
+      const email = document.getElementById(`edit-email-${id}`).value.trim();
+
+      if (!name || !local) { toast("Name and phone are required.", true); return; }
+
+      const phoneErr = validatePhone(ctx, local);
+      const phoneInput = document.getElementById(`edit-phone-${id}`);
+      showPhoneError(phoneInput, phoneErr);
+      if (phoneErr) { toast(phoneErr, true); return; }
+
+      const phone = fullPhone(ctx, local);
+
+      saveWithDupeCheck(phone, id, async () => {
+        const res = await fetch(`/contacts/${id}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name, phone, email })
+        });
+
+        if (res.ok) { toast("Contact updated!"); loadContacts(); }
+        else { const e = await res.json(); toast(e.error || "Update failed.", true); }
+      });
+    }
+
+    // ── DELETE ──
+    async function deleteContact(id) {
+      closeAllDropdowns();
+      const c = allContacts.find(x => x.id === id);
+      showConfirm(
+        c ? c.name : "this contact",
+        async () => {
+          const res = await fetch(`/contacts/${id}`, { method: "DELETE" });
+          if (res.ok) { toast("Contact deleted."); loadContacts(); }
+          else toast("Failed to delete.", true);
+        }
+      );
+    }
+
+    // ── DROPDOWN ──
+    function closeAllDropdowns() {
+      document.querySelectorAll(".dropdown.open").forEach(d => d.classList.remove("open"));
+    }
+
+    function toggleDropdown(id, event) {
+      event.stopPropagation();
+      const dd = document.getElementById(`dd-${id}`);
+      const wasOpen = dd.classList.contains("open");
+      closeAllDropdowns();
+      if (!wasOpen) dd.classList.add("open");
+    }
+
+    // ── INLINE EDIT ──
+    function openInlineEdit(id, event) {
+      event.stopPropagation();
+      closeAllDropdowns();
+      document.querySelectorAll(".inline-edit").forEach(el => el.remove());
+
+      const contact = allContacts.find(c => c.id === id);
+      if (!contact) return;
+
+      const parsed = parsePhone(contact.phone);
+      const ctx    = `edit-${id}`;
+      selectedCountry[ctx] = parsed.country;
+
+      const item = document.getElementById(`contact-item-${id}`);
+      const editEl = document.createElement("div");
+      editEl.className = "inline-edit";
+      editEl.id = `inline-edit-${id}`;
+      editEl.innerHTML = `
+        <div class="edit-title">Edit Contact</div>
+        <input id="edit-name-${id}" type="text" value="${esc(contact.name)}" placeholder="Full name *" />
+
+        <div class="phone-field inline-phone" id="${ctx}-phone-field">
+          <button class="country-select-btn" id="${ctx}-country-btn"
+                  onclick="toggleCountryPopup('${ctx}', event)">
+            <span>${esc(parsed.country.flag)}</span>
+            <span>${esc(parsed.country.dial)}</span>
+            <span class="caret">▼</span>
+          </button>
+          <input class="phone-number-input" id="edit-phone-${id}" type="text"
+                 value="${esc(parsed.local)}" placeholder="${esc(parsed.country.hint)}"
+                 oninput="liveValidatePhone('${ctx}', this)" />
+          <div class="country-popup" id="${ctx}-country-popup">
+            <div class="country-search">
+              <input type="text" placeholder="Search country…"
+                     oninput="filterCountries('${ctx}', this.value)" />
+            </div>
+            <div class="country-list" id="${ctx}-country-list"></div>
+          </div>
+        </div>
+
+        <input id="edit-email-${id}" type="email" value="${esc(contact.email||'')}" placeholder="Email (optional)" />
+        <div class="edit-btns">
+          <button class="btn-save"   onclick="saveInlineEdit(${id})">Save</button>
+          <button class="btn-cancel" onclick="cancelInlineEdit(${id})">Cancel</button>
+        </div>
+      `;
+      item.insertAdjacentElement("afterend", editEl);
+      document.getElementById(`edit-name-${id}`).focus();
+    }
+
+    function cancelInlineEdit(id) {
+      const el = document.getElementById(`inline-edit-${id}`);
+      if (el) el.remove();
+    }
+
+    // ── RENDER CONTACTS ──
+    let allContacts = [];
+
+    function renderContacts(data, isSearching) {
+      const list    = document.getElementById("contact-list");
+      const sidebar = document.getElementById("alpha-sidebar");
+
+      if (!data.length) {
+        list.innerHTML = `<div class="empty-state"><div class="icon">👤</div>No contacts found.</div>`;
+        sidebar.classList.remove("visible");
+        sidebar.innerHTML = "";
+        return;
+      }
+
+      data = [...data].sort((a, b) => a.name.localeCompare(b.name));
+
+      const scrollEl   = document.getElementById("contact-scroll");
+      const viewHeight = scrollEl.clientHeight;
+      const letters    = [...new Set(data.map(c => c.name[0].toUpperCase()))];
+      const estHeight  = data.length * 65 + (isSearching ? 0 : letters.length * 36);
+      const overflow   = estHeight > viewHeight;
+      const showLetters = !isSearching && overflow;
+
+      if (showLetters) {
+        const groups = {};
+        data.forEach(c => {
+          const l = c.name[0].toUpperCase();
+          if (!groups[l]) groups[l] = [];
+          groups[l].push(c);
+        });
+
+        list.innerHTML = Object.keys(groups).sort().map(letter => `
+          <div class="letter-group" id="group-${letter}">
+            <div class="letter-header">${letter}</div>
+            ${groups[letter].map(c => contactHTML(c)).join("")}
+          </div>
+        `).join("");
+
+        sidebar.innerHTML = Object.keys(groups).sort().map(l =>
+          `<button class="alpha-btn" onclick="scrollToLetter('${l}')">${l}</button>`
+        ).join("");
+        sidebar.classList.add("visible");
+
+      } else {
+        list.innerHTML = data.map(c => contactHTML(c)).join("");
+        sidebar.classList.remove("visible");
+        sidebar.innerHTML = "";
+      }
+
+      allContacts = data;
+    }
+
+    function contactHTML(c) {
+      const initials = c.name.trim().split(" ").slice(0,2).map(w=>w[0]||"").join("").toUpperCase();
+
+      return `
+        <div class="contact-item" id="contact-item-${c.id}" onclick="openDetail(${c.id}, event)">
+          <div class="avatar">${esc(initials)}</div>
+          <div class="contact-info">
+            <div class="contact-name">${esc(c.name)}</div>
+            <div class="contact-sub" style="color:#4a5068;font-style:italic;font-size:0.75rem">Tap to view</div>
+          </div>
+        </div>
+      `;
+    }
+
+    // ── DETAIL PANEL ──
+    let detailContactId = null;
+
+    function openDetail(id, event) {
+      const c = allContacts.find(x => x.id === id);
+      if (!c) return;
+      detailContactId = id;
+
+      populateDetailView(c);
+      switchToViewMode();
+      document.getElementById("detail-panel").classList.add("open");
+    }
+
+    function populateDetailView(c) {
+      const parsed   = parsePhone(c.phone);
+      const initials = c.name.trim().split(" ").slice(0,2).map(w=>w[0]||"").join("").toUpperCase();
+      const fullNum  = `${parsed.country.dial} ${parsed.local}`;
+
+      document.getElementById("detail-avatar").textContent = initials;
+      document.getElementById("detail-name").textContent   = c.name;
+
+      document.getElementById("detail-phone").innerHTML = `
+        <span class="country-badge"><span class="flag">${parsed.country.flag}</span>${esc(parsed.country.dial)}</span>
+        ${esc(parsed.local)}
+      `;
+
+      const emailRow = document.getElementById("detail-email-row");
+      const emailEl  = document.getElementById("detail-email");
+      if (c.email) {
+        emailEl.textContent = c.email;
+        emailRow.style.display = "flex";
+      } else {
+        emailEl.textContent = "";
+        emailRow.style.display = "none";
+      }
+
+      document.getElementById("detail-call-link").href = `tel:${fullNum.replace(/\s/g,"")}`;
+      document.getElementById("detail-sms-link").href  = `sms:${fullNum.replace(/\s/g,"")}`;
+      const mailLink = document.getElementById("detail-mail-link");
+      if (c.email) {
+        mailLink.href = `mailto:${c.email}`;
+        mailLink.style.display = "flex";
+      } else {
+        mailLink.style.display = "none";
+      }
+    }
+
+    function switchToViewMode() {
+      document.getElementById("detail-view-mode").style.display = "block";
+      document.getElementById("detail-edit-mode").style.display = "none";
+      document.getElementById("detail-card").scrollTop = 0;
+    }
+
+    function switchToEditMode() {
+      const c = allContacts.find(x => x.id === detailContactId);
+      if (!c) return;
+
+      const parsed = parsePhone(c.phone);
+      const ctx    = "det";
+
+      selectedCountry[ctx] = parsed.country;
+      document.getElementById("det-flag").textContent    = parsed.country.flag;
+      document.getElementById("det-dialcode").textContent = parsed.country.dial;
+      document.getElementById("det-inp-name").value  = c.name;
+      document.getElementById("det-inp-phone").value = parsed.local;
+      document.getElementById("det-inp-email").value = c.email || "";
+
+      const detPhone = document.getElementById("det-inp-phone");
+      detPhone.placeholder = parsed.country.hint;
+      showPhoneError(detPhone, null);
+
+      document.getElementById("detail-view-mode").style.display = "none";
+      document.getElementById("detail-edit-mode").style.display = "block";
+      document.getElementById("detail-card").scrollTop = 0;
+      setTimeout(() => document.getElementById("det-inp-name").focus(), 50);
+    }
+
+    async function saveDetailEdit() {
+      const id    = detailContactId;
+      const name  = document.getElementById("det-inp-name").value.trim();
+      const local = document.getElementById("det-inp-phone").value.trim();
+      const email = document.getElementById("det-inp-email").value.trim();
+
+      if (!name || !local) { toast("Name and phone are required.", true); return; }
+
+      const phoneErr = validatePhone("det", local);
+      const phoneInput = document.getElementById("det-inp-phone");
+      showPhoneError(phoneInput, phoneErr);
+      if (phoneErr) { toast(phoneErr, true); return; }
+
+      const phone = fullPhone("det", local);
+
+      saveWithDupeCheck(phone, id, async () => {
+        const res = await fetch(`/contacts/${id}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name, phone, email })
+        });
+
+        if (res.ok) {
+          toast("Contact updated!");
+          await loadContacts();
+          const updated = allContacts.find(x => x.id === id);
+          if (updated) populateDetailView(updated);
+          switchToViewMode();
+        } else {
+          const e = await res.json();
+          toast(e.error || "Update failed.", true);
+        }
+      });
+    }
+
+    function closeDetail() {
+      document.getElementById("detail-panel").classList.remove("open");
+      detailContactId = null;
+      setTimeout(switchToViewMode, 350);
+    }
+
+    function detailEdit() { switchToEditMode(); }
+
+    async function detailDelete() {
+      const c = allContacts.find(x => x.id === detailContactId);
+      const id = detailContactId;
+      showConfirm(
+        c ? c.name : "this contact",
+        async () => {
+          closeDetail();
+          const res = await fetch(`/contacts/${id}`, { method: "DELETE" });
+          if (res.ok) { toast("Contact deleted."); loadContacts(); }
+          else toast("Failed to delete.", true);
+        }
+      );
+    }
+
+    function scrollToLetter(letter) {
+      document.querySelectorAll(".alpha-btn").forEach(b => b.classList.remove("active"));
+      const btn = [...document.querySelectorAll(".alpha-btn")].find(b => b.textContent === letter);
+      if (btn) btn.classList.add("active");
+      const group = document.getElementById(`group-${letter}`);
+      if (group) group.scrollIntoView({ behavior: "smooth", block: "start" });
+      setTimeout(() => { if (btn) btn.classList.remove("active"); }, 800);
+    }
+
+    // ── CUSTOM CONFIRM DIALOG ──
+    let confirmCallback = null;
+
+    function showConfirm(contactName, onConfirm) {
+      confirmCallback = onConfirm;
+      document.getElementById("confirm-msg").textContent =
+        `"${contactName}" will be permanently removed. This cannot be undone.`;
+      document.getElementById("confirm-overlay").classList.add("open");
+    }
+
+    function closeConfirm() {
+      document.getElementById("confirm-overlay").classList.remove("open");
+      confirmCallback = null;
+    }
+
+    document.getElementById("confirm-cancel-btn").addEventListener("click", closeConfirm);
+    document.getElementById("confirm-ok-btn").addEventListener("click", () => {
+      const cb = confirmCallback;
+      closeConfirm();
+      if (cb) cb();
+    });
+    document.getElementById("confirm-overlay").addEventListener("click", (e) => {
+      if (e.target === document.getElementById("confirm-overlay")) closeConfirm();
+    });
+
+    // ── DUPLICATE DETECTION ──
+    // Pending save action when user chooses "Save Anyway"
+    let dupeCallback = null;
+
+    function closeDupeDialog() {
+      document.getElementById("dupe-overlay").classList.remove("open");
+      dupeCallback = null;
+    }
+
+    function proceedDespiteDupe() {
+      const cb = dupeCallback;
+      closeDupeDialog();
+      if (cb) cb();
+    }
+
+    // Normalise a stored phone to digits only for comparison
+    function normalisePhone(phone) {
+      return phone.replace(/\D/g, "");
+    }
+
+    // Check if a phone number already exists; excludes `excludeId` (for edits)
+    function findDuplicate(fullPhoneStr, excludeId = null) {
+      const norm = normalisePhone(fullPhoneStr);
+      return allContacts.find(c =>
+        c.id !== excludeId && normalisePhone(c.phone) === norm
+      );
+    }
+
+    // Wrap a save action with a duplicate check.
+    // `phoneStr` = the full "+63 9..." string. `excludeId` = contact being edited (null for new).
+    // `onSave` = async function that does the actual fetch.
+    function saveWithDupeCheck(phoneStr, excludeId, onSave) {
+      const existing = findDuplicate(phoneStr, excludeId);
+      if (existing) {
+        dupeCallback = onSave;
+        document.getElementById("dupe-msg").textContent =
+          `This number is already saved under "${existing.name}". Save anyway?`;
+        document.getElementById("dupe-overlay").classList.add("open");
+      } else {
+        onSave();
+      }
+    }
+
+    document.getElementById("dupe-overlay").addEventListener("click", (e) => {
+      if (e.target === document.getElementById("dupe-overlay")) closeDupeDialog();
+    });
+
+    // ── LOAD ──
+    async function loadContacts() {
+      const search = document.getElementById("inp-search").value.trim();
+      const res    = await fetch(`/contacts?search=${encodeURIComponent(search)}`);
+      const data   = await res.json();
+      allContacts  = data;
+      renderContacts(data, search.length > 0);
+    }
+
+    let resizeTimer;
+    window.addEventListener("resize", () => {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(loadContacts, 200);
+    });
+
+    loadContacts();
+  </script>
+</body>
+</html>
